@@ -65,7 +65,7 @@ func (a *API) Run() {
 	a.PushHandlerWithGroup(NewURLHandler(a.config.UnknownPage, a.shortySvc), g.Group("/"))
 
 	// API routes (token auth)
-	authMiddleware := NewAuthenticationMiddleware(a.config.Token)
+	authMiddleware := NewAuthenticationMiddleware(a.log, a.config.Token, a.config.NextToken)
 	apiGroup := g.Group("/api/v1")
 	apiGroup.Use(authMiddleware.Authenticated)
 	a.PushHandlerWithGroup(NewShortenerHandler(a.shortySvc, a.analyticsSvc), apiGroup)

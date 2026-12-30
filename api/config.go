@@ -10,6 +10,7 @@ import (
 type Config struct {
 	Port              int    `env:"API_PORT"`
 	Token             string `env:"AUTH_TOKEN"`
+	NextToken         string `env:"AUTH_TOKEN_NEXT"`
 	HostName          string `env:"HOST_NAME"`
 	UnknownPage       string `env:"UNKNOWN_PAGE"`
 	QRLogo            string `env:"QR_PNG_LOGO"`
