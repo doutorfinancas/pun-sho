@@ -7,6 +7,8 @@ import (
 	"unicode"
 
 	"go.uber.org/zap"
+
+	"github.com/doutorfinancas/pun-sho/entity"
 )
 
 const (
@@ -16,6 +18,7 @@ const (
 	schemeHTTP  = "http"
 	schemeHTTPS = "https"
 
+	schemeSeparator  = "://"
 	wildcardPrefix   = "*."
 	maxLoggedHostLen = 253
 )
@@ -30,11 +33,13 @@ const (
 	reasonTrailingDot        = "trailing_dot"
 	reasonPort               = "port_not_allowed"
 	reasonHostNotListed      = "host_not_listed"
+	reasonNotAbsoluteHTTP    = "not_absolute_http_url"
 )
 
 const (
-	operationCreate = "create"
-	operationUpdate = "update"
+	operationCreate   = "create"
+	operationUpdate   = "update"
+	operationRedirect = "redirect"
 )
 
 // DestinationPolicy decides which destinations a short link may point to.
@@ -93,6 +98,8 @@ func (p *DestinationPolicy) violation(link string) (reason, host string) {
 	u, err := url.Parse(link)
 	if err == nil {
 		host = u.Hostname()
+	} else {
+		host = hostForLog(link)
 	}
 
 	switch {
@@ -180,6 +187,47 @@ func (s *ShortyService) checkDestination(link, operation string, labels []string
 	}
 
 	return nil
+}
+
+// CanRedirect tells whether a stored link may still be followed. Only its scheme and host are checked, so links older than the policy keep working.
+func (s *ShortyService) CanRedirect(sh *entity.Shorty) bool {
+	if s.destinationPolicy == nil || isAbsoluteHTTPURL(sh.Link) {
+		return true
+	}
+
+	s.logDestinationViolation(reasonNotAbsoluteHTTP, hostForLog(sh.Link), operationRedirect, sh.Labels)
+
+	return !s.destinationPolicy.enforce
+}
+
+func isAbsoluteHTTPURL(link string) bool {
+	u, err := parseOrigin(link)
+
+	return err == nil && (u.Scheme == schemeHTTP || u.Scheme == schemeHTTPS) && u.Hostname() != ""
+}
+
+// parseOrigin parses only the scheme and authority: browsers follow paths and queries that url.Parse rejects, such as "/100%".
+func parseOrigin(link string) (*url.URL, error) {
+	scheme, rest, found := strings.Cut(link, schemeSeparator)
+	if !found {
+		return url.Parse(link)
+	}
+
+	if i := strings.IndexAny(rest, `/\?#`); i >= 0 {
+		rest = rest[:i]
+	}
+
+	return url.Parse(scheme + schemeSeparator + rest)
+}
+
+// hostForLog finds the host even in links that are refused for something outside it.
+func hostForLog(link string) string {
+	u, err := parseOrigin(strings.TrimSpace(link))
+	if err != nil {
+		return ""
+	}
+
+	return u.Hostname()
 }
 
 func (s *ShortyService) logDestinationViolation(reason, host, operation string, labels []string) {

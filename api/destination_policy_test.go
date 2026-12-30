@@ -224,3 +224,64 @@ func TestDestinationPolicy_Forms(t *testing.T) {
 		})
 	}
 }
+
+// ignoreArgs accepts entity.Meta, whose Value method has a pointer receiver that sqlmock's default converter rejects.
+type ignoreArgs struct{}
+
+func (ignoreArgs) ConvertValue(interface{}) (driver.Value, error) { return "", nil }
+
+func TestDestinationPolicy_Redirect(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	const unknownPage = "https://unknown.example/"
+	report := &Config{}
+	enforce := &Config{DestinationPolicy: "enforce", AllowedDestinationHosts: "example.com"}
+
+	tests := []struct {
+		link        string
+		query       string
+		wantReport  string
+		wantEnforce string
+	}{
+		{link: "https://example.com/a?sig=a%2Fb%20c&z=1", wantReport: "https://example.com/a?sig=a%2Fb%20c&z=1", wantEnforce: "https://example.com/a?sig=a%2Fb%20c&z=1"},
+		{link: "https://example.com/a?b=1", query: "?p=1&b=2", wantReport: "https://example.com/a?b=1&p=1", wantEnforce: "https://example.com/a?b=1&p=1"},
+		{link: "https://partner.example.org/", wantReport: "https://partner.example.org/", wantEnforce: "https://partner.example.org/"},
+		{link: "gopher://example.com/", wantReport: "gopher://example.com/", wantEnforce: unknownPage},
+		{link: "javascript:alert(1)", wantReport: "javascript:alert(1)", wantEnforce: unknownPage},
+		{link: "//example.com", wantReport: "//example.com", wantEnforce: unknownPage},
+		{link: "https:example.com", wantReport: "https:example.com", wantEnforce: unknownPage},
+		{link: "www.x.pt", wantReport: "/s/www.x.pt", wantEnforce: unknownPage},
+		{link: "", wantReport: "/s/", wantEnforce: unknownPage},
+	}
+
+	for _, tt := range tests {
+		for _, mode := range []struct {
+			name string
+			cfg  *Config
+			want string
+		}{{"unconfigured", report, tt.wantReport}, {"enforce", enforce, tt.wantEnforce}} {
+			t.Run(mode.name+"/"+tt.link+tt.query, func(t *testing.T) {
+				mock, db := test.NewMockDBWithConverter(ignoreArgs{})
+				defer test.CheckMockDB(t, mock)
+				expectFindShorty(mock, tt.link)
+				mock.ExpectBegin()
+				mock.ExpectQuery(regexp.QuoteMeta(`INSERT INTO "shorty_accesses"`)).
+					WillReturnRows(test.GenerateMockRows([]string{"id"}, [][]driver.Value{{destinationTestID}}))
+				mock.ExpectCommit()
+
+				r := gin.New()
+				NewURLHandler(unknownPage, newDestinationTestService(db, mode.cfg)).Routes(r.Group("/s"))
+				rec := httptest.NewRecorder()
+				r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/s/f2d9xGt"+tt.query, nil))
+
+				assert.Equal(t, http.StatusFound, rec.Code)
+				assert.Equal(t, mode.want, rec.Header().Get("Location"))
+				if mode.want == unknownPage {
+					assert.Empty(t, rec.Header().Get("Cache-Control"))
+				} else {
+					assert.Equal(t, "private, max-age=90", rec.Header().Get("Cache-Control"))
+				}
+			})
+		}
+	}
+}

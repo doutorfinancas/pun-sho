@@ -7,6 +7,8 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
+
+	"github.com/doutorfinancas/pun-sho/entity"
 )
 
 func observedLogger() (*zap.Logger, *observer.ObservedLogs) {
@@ -133,4 +135,83 @@ func TestNewDestinationPolicy(t *testing.T) {
 			assert.Equal(t, tt.wantIndexes, indexes)
 		})
 	}
+}
+
+func TestShortyService_CanRedirect(t *testing.T) {
+	tests := []struct {
+		link     string
+		want     bool
+		wantHost string
+	}{
+		{link: "https://example.com/a?b=c", want: true},
+		{link: "HTTP://EXAMPLE.COM", want: true},
+		{link: "https://partner.example.org/not-listed", want: true},
+		{link: "https://partner.example.org:8443/", want: true},
+		{link: "https://example.com/100%", want: true},
+		{link: "https://example.com/a b", want: true},
+		{link: "https://example.com?u=http://x y", want: true},
+		{link: "gopher://example.com/", wantHost: "example.com"},
+		{link: "javascript:alert(1)"},
+		{link: "javascript://example.com/%0Aalert(1)", wantHost: "example.com"},
+		{link: "data:text/html,https://example.com"},
+		{link: "//example.com", wantHost: "example.com"},
+		{link: "https:example.com"},
+		{link: "https:///example.com"},
+		{link: `https://\example.com`},
+		{link: " https://example.com", wantHost: "example.com"},
+		{link: "www.x.pt/https://example.com"},
+		{link: ""},
+	}
+
+	for _, mode := range []string{DestinationPolicyReport, DestinationPolicyEnforce} {
+		for _, tt := range tests {
+			t.Run(mode+"/"+tt.link, func(t *testing.T) {
+				log, logs := observedLogger()
+				s := &ShortyService{log: log, destinationPolicy: NewDestinationPolicy(log, mode, "example.com")}
+
+				got := s.CanRedirect(&entity.Shorty{Link: tt.link, Labels: entity.StringArray{"news"}})
+
+				assert.Equal(t, tt.want || mode == DestinationPolicyReport, got)
+				if tt.want {
+					assert.Zero(t, logs.Len())
+					return
+				}
+				assert.Equal(t, 1, logs.Len())
+				assert.Equal(t, map[string]interface{}{
+					"reason":    reasonNotAbsoluteHTTP,
+					"host":      tt.wantHost,
+					"operation": operationRedirect,
+					"labels":    []interface{}{"news"},
+					"enforced":  mode == DestinationPolicyEnforce,
+				}, logs.All()[0].ContextMap())
+			})
+		}
+	}
+}
+
+func TestDestinationPolicy_ViolationHost(t *testing.T) {
+	tests := map[string]string{
+		"https://example.com/secret/50%":      "example.com",
+		"https://example.com/#50%":            "example.com",
+		"https://example.com \n":              "example.com",
+		"https://user:secret@example.com/50%": "example.com",
+		`https://good.com\@evil.com/secret`:   "good.com",
+		"https://example.com:8443/secret":     "example.com",
+		"mailto:someone@example.com":          "",
+		"www.x.pt/secret":                     "",
+		"https://exa mple.com/secret":         "",
+	}
+
+	for link, want := range tests {
+		t.Run(link, func(t *testing.T) {
+			reason, host := NewDestinationPolicy(zap.NewNop(), "", "").violation(link)
+
+			assert.NotEmpty(t, reason)
+			assert.Equal(t, want, host)
+		})
+	}
+}
+
+func TestShortyService_CanRedirectWithoutPolicy(t *testing.T) {
+	assert.True(t, (&ShortyService{}).CanRedirect(&entity.Shorty{Link: "gopher://example.com"}))
 }
