@@ -3,6 +3,7 @@ package api
 import (
 	"testing"
 
+	"github.com/Netflix/go-env"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -53,4 +54,21 @@ func TestConfig_GetConfiguredSocialBots(t *testing.T) {
 			assert.Equal(t, tt.expected, result)
 		})
 	}
+}
+
+func TestConfig_LoadsDestinationPolicyAndTokensFromEnv(t *testing.T) {
+	config := &Config{}
+
+	err := env.Unmarshal(env.EnvSet{
+		"AUTH_TOKEN":                "current",
+		"AUTH_TOKEN_NEXT":           "next",
+		"DESTINATION_POLICY":        "enforce",
+		"ALLOWED_DESTINATION_HOSTS": "example.com",
+	}, config)
+
+	assert.NoError(t, err)
+	assert.Equal(t, "current", config.Token)
+	assert.Equal(t, "next", config.NextToken)
+	assert.Equal(t, "enforce", config.DestinationPolicy)
+	assert.Equal(t, "example.com", config.AllowedDestinationHosts)
 }

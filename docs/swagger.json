@@ -112,7 +112,7 @@
                 }
             },
             "post": {
-                "description": "Creates a shortlink for a given url, optionally setting a ttl and a redirection limit",
+                "description": "Creates a shortlink for a given url, optionally setting a ttl and a redirection limit. When the destination policy is enforced, a link that breaks it is refused with \"destination not allowed\"",
                 "produces": [
                     "application/json"
                 ],
@@ -325,7 +325,7 @@
                 }
             },
             "patch": {
-                "description": "Edits a shortlink, allowing to set TTL, cancel the link or change the redirection limit or associated link",
+                "description": "Edits a shortlink, allowing to set TTL, cancel the link or change the redirection limit or associated link. When the destination policy is enforced, a link that breaks it is refused with \"destination not allowed\"",
                 "produces": [
                     "application/json"
                 ],

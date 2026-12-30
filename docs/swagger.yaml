@@ -265,7 +265,8 @@ paths:
       - Short
     post:
       description: Creates a shortlink for a given url, optionally setting a ttl and
-        a redirection limit
+        a redirection limit. When the destination policy is enforced, a link that
+        breaks it is refused with "destination not allowed"
       parameters:
       - description: Authorization token
         in: header
@@ -370,7 +371,8 @@ paths:
       - Short
     patch:
       description: Edits a shortlink, allowing to set TTL, cancel the link or change
-        the redirection limit or associated link
+        the redirection limit or associated link. When the destination policy is enforced,
+        a link that breaks it is refused with "destination not allowed"
       parameters:
       - description: Authorization token
         in: header

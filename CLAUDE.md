@@ -62,10 +62,11 @@ database/     → Generic GORM repository abstraction
 ### Key patterns
 
 - **Handler registration**: Handlers implement `HTTPHandler` interface with `Routes(*gin.RouterGroup)` and `Group() *string`
-- **Authentication**: Simple bearer token via `Authorization` header, configured by `AUTH_TOKEN` env var
+- **Authentication**: API token via the `token` header, configured by `AUTH_TOKEN` (plus the optional `AUTH_TOKEN_NEXT` while rotating)
 - **Soft deletes**: Links use `deleted_at` timestamp, never hard-deleted
 - **Visit status tracking**: Each redirect attempt records a status (redirected, expired, limit_reached, blocked, deleted)
 - **Bot filtering**: Social media bots are allowed via `ALLOWED_SOCIAL_BOTS` config; other bots are blocked with precise prefix matching
+- **Destination policy**: `service/destination.go` checks links on create, update and redirect. `DESTINATION_POLICY` defaults to `report` (log only); `enforce` refuses. Never log the full link
 
 ### Routes
 
@@ -83,7 +84,7 @@ database/     → Generic GORM repository abstraction
 
 ## Configuration
 
-All configuration via environment variables (see `.env.example`). Key vars: `API_PORT`, `AUTH_TOKEN`, `HOST_NAME`, `DB_ADAPTOR` (cockroach|postgres), `PUBLIC_ID_LENGTH`, `ALLOWED_SOCIAL_BOTS`, `QR_PNG_LOGO`.
+All configuration via environment variables (see `.env.example`). Key vars: `API_PORT`, `AUTH_TOKEN`, `HOST_NAME`, `DB_ADAPTOR` (cockroach|postgres), `PUBLIC_ID_LENGTH`, `ALLOWED_SOCIAL_BOTS`, `DESTINATION_POLICY`, `ALLOWED_DESTINATION_HOSTS`, `QR_PNG_LOGO`.
 
 ## Database
 

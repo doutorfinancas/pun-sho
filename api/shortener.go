@@ -252,7 +252,7 @@ func parseLabelsParam(labelsStr string) []string {
 // @Tags Short
 // @Summary Creates a shortlink for a given url
 // @Schemes
-// @Description Creates a shortlink for a given url, optionally setting a ttl and a redirection limit
+// @Description Creates a shortlink for a given url, optionally setting a ttl and a redirection limit. When the destination policy is enforced, a link that breaks it is refused with "destination not allowed"
 // @Param token header string false "Authorization token"
 // @Param request body request.CreateShorty true "Request"
 // @Produce json
@@ -274,7 +274,7 @@ func (h *shortenerHandler) CreateLink(c *gin.Context) {
 	if err != nil {
 		c.JSON(
 			http.StatusBadRequest,
-			response.NewFailure("kaput, no save"),
+			response.NewFailure(saveFailureMessage(err)),
 		)
 		return
 	}
@@ -282,11 +282,20 @@ func (h *shortenerHandler) CreateLink(c *gin.Context) {
 	c.JSON(http.StatusCreated, s)
 }
 
+func saveFailureMessage(err error) string {
+	var valErr *service.ValidationError
+	if errors.As(err, &valErr) {
+		return valErr.Error()
+	}
+
+	return "kaput, no save"
+}
+
 // EditLink godoc
 // @Tags Short
 // @Summary Edits a shortlink
 // @Schemes
-// @Description Edits a shortlink, allowing to set TTL, cancel the link or change the redirection limit or associated link
+// @Description Edits a shortlink, allowing to set TTL, cancel the link or change the redirection limit or associated link. When the destination policy is enforced, a link that breaks it is refused with "destination not allowed"
 // @Param token header string false "Authorization token"
 // @Param id path string true "ShortLink ID"
 // @Param request body request.UpdateShorty true "Request"
@@ -317,7 +326,7 @@ func (h *shortenerHandler) EditLink(c *gin.Context) {
 	if err != nil {
 		c.JSON(
 			http.StatusBadRequest,
-			response.NewFailure("kaput, no save"),
+			response.NewFailure(saveFailureMessage(err)),
 		)
 		return
 	}

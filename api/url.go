@@ -61,6 +61,11 @@ func (h *urlHandler) RedirectLinkIfExists(c *gin.Context) {
 		return
 	}
 
+	if !h.service.CanRedirect(sho) {
+		c.Redirect(http.StatusFound, h.unknownPage)
+		return
+	}
+
 	c.Header("Cache-Control", "private, max-age=90")
 	c.Redirect(http.StatusFound, mergeQueryParams(sho.Link, c.Request.URL.Query()))
 }

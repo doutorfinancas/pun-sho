@@ -133,12 +133,15 @@ All configuration is done via environment variables (see `.env.example`):
 |----------|-------------|---------|
 | `API_PORT` | Server port | `8080` |
 | `HOST_NAME` | Public-facing base URL | |
-| `AUTH_TOKEN` | API bearer token for `/api/v1/*` endpoints | |
+| `AUTH_TOKEN` | API token for `/api/v1/*` endpoints, sent in the `token` header. With no token configured, every API request is refused | |
+| `AUTH_TOKEN_NEXT` | Second API token, accepted alongside `AUTH_TOKEN` while rotating it (see [Rotating the API token](#rotating-the-api-token)) | |
 | `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `DB_URL`, `DB_PORT` | Database connection | |
 | `SSL_MODE` | PostgreSQL SSL mode | |
 | `PUBLIC_ID_LENGTH` | Length of generated short IDs | `10` |
 | `QR_PNG_LOGO` | Path to logo image overlaid on QR codes | |
 | `ALLOWED_SOCIAL_BOTS` | Comma-separated bot names allowed through (e.g. `facebookexternalhit,googlebot`) | (none) |
+| `DESTINATION_POLICY` | `report` logs links that break the [destination policy](#destination-policy), `enforce` refuses them | `report` |
+| `ALLOWED_DESTINATION_HOSTS` | Comma-separated hosts that links may point to, as `host` or `*.suffix` (e.g. `example.com,*.example.com`) | (any host) |
 | `ADMIN_DEFAULT_PASSWORD` | Password for the auto-created `admin` user on first start | |
 | `COOKIE_DOMAIN` | Cookie domain for session auth | `localhost` |
 | `SESSION_DURATION` | Session lifetime (Go duration string) | `48h` |
@@ -149,6 +152,27 @@ All configuration is done via environment variables (see `.env.example`):
 | `MICROSOFT_ALLOWED_GROUPS` | Comma-separated Azure AD group IDs to restrict access | |
 | `GEOIP_DB_PATH` | Path to MaxMind GeoLite2-City.mmdb file | |
 | `GEOIP_LICENSE_KEY` | MaxMind license key (auto-downloads DB on first start) | |
+
+### Destination policy
+
+A destination is valid when it is an absolute `http` or `https` URL with an ASCII host, and has no user info, backslash, whitespace, control character, trailing dot in the host or port other than 80 and 443.
+
+If `ALLOWED_DESTINATION_HOSTS` is set, the host must also match one of its entries. `example.com` matches only that host, and `*.example.com` matches its subdomains but not `example.com` itself. Malformed entries are skipped with a warning at startup; if all of them are malformed, no host matches.
+
+| | `report` (default) | `enforce` |
+|---|---|---|
+| Creating or updating a link | logged, saved as usual | refused with a 400, `destination not allowed` |
+| Following a stored link that isn't an absolute `http` or `https` URL | logged, redirected as usual | redirected to `UNKNOWN_PAGE` |
+
+The host list only applies when a link is created or updated, so existing links to other hosts keep redirecting. An update that sends a link is checked even if the link hasn't changed, and the edit form always sends it: under `enforce`, a link to a host that isn't listed can only be edited through the API, leaving `link` out. The log has the reason, host, operation and labels, never the full link.
+
+Start with `report`, look for `destination violates the policy` in the logs, and switch to `enforce` once the list is complete.
+
+### Rotating the API token
+
+1. Set `AUTH_TOKEN_NEXT` to the new token and restart. Both tokens are accepted.
+2. Move the callers to the new token. Each request still using the old one logs `request authenticated with AUTH_TOKEN while AUTH_TOKEN_NEXT is set`.
+3. When those logs stop, set `AUTH_TOKEN` to the new token, remove `AUTH_TOKEN_NEXT` and restart.
 
 ### API Examples
 
