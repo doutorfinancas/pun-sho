@@ -252,7 +252,7 @@ func parseLabelsParam(labelsStr string) []string {
 // @Tags Short
 // @Summary Creates a shortlink for a given url
 // @Schemes
-// @Description Creates a shortlink for a given url, optionally setting a ttl and a redirection limit
+// @Description Creates a shortlink for a given url, optionally setting a ttl and a redirection limit. When the destination policy is enforced, a link that breaks it is refused with "destination not allowed"
 // @Param token header string false "Authorization token"
 // @Param request body request.CreateShorty true "Request"
 // @Produce json
@@ -295,7 +295,7 @@ func saveFailureMessage(err error) string {
 // @Tags Short
 // @Summary Edits a shortlink
 // @Schemes
-// @Description Edits a shortlink, allowing to set TTL, cancel the link or change the redirection limit or associated link
+// @Description Edits a shortlink, allowing to set TTL, cancel the link or change the redirection limit or associated link. When the destination policy is enforced, a link that breaks it is refused with "destination not allowed"
 // @Param token header string false "Authorization token"
 // @Param id path string true "ShortLink ID"
 // @Param request body request.UpdateShorty true "Request"
