@@ -22,13 +22,17 @@ type Config struct {
 	PublicIDLength    int    `env:"PUBLIC_ID_LENGTH"`
 	AllowedSocialBots string `env:"ALLOWED_SOCIAL_BOTS"`
 
+	// Destination policy config
+	DestinationPolicy       string `env:"DESTINATION_POLICY"`
+	AllowedDestinationHosts string `env:"ALLOWED_DESTINATION_HOSTS"`
+
 	// Auth & Session config
-	AdminDefaultPassword   string `env:"ADMIN_DEFAULT_PASSWORD"`
-	CookieDomain           string `env:"COOKIE_DOMAIN"`
-	SessionDuration        string `env:"SESSION_DURATION"`
+	AdminDefaultPassword string `env:"ADMIN_DEFAULT_PASSWORD"`
+	CookieDomain         string `env:"COOKIE_DOMAIN"`
+	SessionDuration      string `env:"SESSION_DURATION"`
 
 	// Login config
-	DisableLocalLogin      bool   `env:"DISABLE_LOCAL_LOGIN"`
+	DisableLocalLogin bool `env:"DISABLE_LOCAL_LOGIN"`
 
 	// Microsoft OAuth config
 	MicrosoftTenantID      string `env:"MICROSOFT_TENANT_ID"`
@@ -37,8 +41,8 @@ type Config struct {
 	MicrosoftAllowedGroups string `env:"MICROSOFT_ALLOWED_GROUPS"`
 
 	// GeoIP config
-	GeoIPDBPath            string `env:"GEOIP_DB_PATH"`
-	GeoIPLicenseKey        string `env:"GEOIP_LICENSE_KEY"`
+	GeoIPDBPath     string `env:"GEOIP_DB_PATH"`
+	GeoIPLicenseKey string `env:"GEOIP_LICENSE_KEY"`
 }
 
 func (c *Config) GetDatabaseConfig() *database.Config {
