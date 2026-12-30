@@ -4,6 +4,12 @@
         <div class="df-card">
             <form method="POST" action="{{if .Link}}/app/links/{{.Link.ID}}{{else}}/app/links{{end}}" id="link-form" enctype="multipart/form-data">
 
+                {{- if .ValidationError}}
+                <div class="alert alert-danger alert-sm" role="alert">
+                    <i class="df-icon-warning me-1"></i> {{.ValidationError}}
+                </div>
+                {{- end}}
+
                 <div class="mb-3">
                     <label for="destination" class="form-label fw-semibold">Destination URL <span class="text-danger">*</span></label>
                     <input type="url" class="form-control" id="destination" name="link"

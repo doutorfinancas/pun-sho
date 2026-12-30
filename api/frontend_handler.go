@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	htmlpkg "html"
 	"io"
@@ -209,6 +210,10 @@ func (h *FrontendHandler) linksCreate(c *gin.Context) {
 		data := h.baseData(c, "link_form", "Create Link")
 		data["Error"] = err.Error()
 		data["Labels"] = req.Labels
+		var valErr *service.ValidationError
+		if errors.As(err, &valErr) {
+			data["ValidationError"] = valErr.Error()
+		}
 		renderTemplate(c, "layout.html", data)
 		return
 	}
@@ -273,6 +278,20 @@ func (h *FrontendHandler) linksUpdate(c *gin.Context) {
 
 	_, err = h.shortySvc.Update(&req, link)
 	if err != nil {
+		var valErr *service.ValidationError
+		if errors.As(err, &valErr) {
+			// show what was typed, so it can be corrected
+			link.Link = req.Link
+			link.TTL = req.TTL
+			link.RedirectionLimit = req.RedirectionLimit
+
+			data := h.baseData(c, "link_form", "Edit Link")
+			data["Link"] = link
+			data["Labels"] = req.Labels
+			data["ValidationError"] = valErr.Error()
+			renderTemplate(c, "layout.html", data)
+			return
+		}
 		c.Redirect(http.StatusFound, fmt.Sprintf("/app/links/%s/edit", id))
 		return
 	}

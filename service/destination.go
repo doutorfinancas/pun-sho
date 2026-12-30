@@ -16,7 +16,8 @@ const (
 	schemeHTTP  = "http"
 	schemeHTTPS = "https"
 
-	wildcardPrefix = "*."
+	wildcardPrefix   = "*."
+	maxLoggedHostLen = 253
 )
 
 const (
@@ -29,6 +30,11 @@ const (
 	reasonTrailingDot        = "trailing_dot"
 	reasonPort               = "port_not_allowed"
 	reasonHostNotListed      = "host_not_listed"
+)
+
+const (
+	operationCreate = "create"
+	operationUpdate = "update"
 )
 
 // DestinationPolicy decides which destinations a short link may point to.
@@ -154,4 +160,38 @@ func isHostPattern(host string) bool {
 	}
 
 	return true
+}
+
+// checkDestination applies the policy to a link about to be stored. The link itself is never logged, it may carry personal data.
+func (s *ShortyService) checkDestination(link, operation string, labels []string) error {
+	if s.destinationPolicy == nil {
+		return nil
+	}
+
+	reason, host := s.destinationPolicy.violation(link)
+	if reason == "" {
+		return nil
+	}
+
+	s.logDestinationViolation(reason, host, operation, labels)
+
+	if s.destinationPolicy.enforce {
+		return &ValidationError{Message: "destination not allowed"}
+	}
+
+	return nil
+}
+
+func (s *ShortyService) logDestinationViolation(reason, host, operation string, labels []string) {
+	if len(host) > maxLoggedHostLen {
+		host = host[:maxLoggedHostLen]
+	}
+
+	s.log.Warn("destination violates the policy",
+		zap.String("reason", reason),
+		zap.String("host", host),
+		zap.String("operation", operation),
+		zap.Strings("labels", labels),
+		zap.Bool("enforced", s.destinationPolicy.enforce),
+	)
 }

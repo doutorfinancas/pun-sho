@@ -62,6 +62,7 @@ type ShortyService struct {
 	geoSvc                 *GeoIPService
 	publicIDLength         int
 	allowedSocialBots      []string
+	destinationPolicy      *DestinationPolicy
 
 	labelsMu     sync.Mutex
 	labelsCache  []string
@@ -104,6 +105,10 @@ func (s *ShortyService) SetGeoIPService(geoSvc *GeoIPService) {
 	s.geoSvc = geoSvc
 }
 
+func (s *ShortyService) SetDestinationPolicy(policy *DestinationPolicy) {
+	s.destinationPolicy = policy
+}
+
 func (s *ShortyService) GetHostName() string {
 	return s.hostName
 }
@@ -132,6 +137,9 @@ func (s *ShortyService) Create(req *request.CreateShorty) (*entity.Shorty, error
 	link := req.Link
 	if req.UTM != nil && !req.UTM.IsEmpty() {
 		link = appendUTMParams(link, req.UTM)
+	}
+	if err := s.checkDestination(link, operationCreate, req.Labels); err != nil {
+		return nil, err
 	}
 
 	m := &entity.Shorty{
@@ -195,6 +203,14 @@ func (s *ShortyService) Update(req *request.UpdateShorty, m *entity.Shorty) (*en
 		link := req.Link
 		if req.UTM != nil && !req.UTM.IsEmpty() {
 			link = appendUTMParams(link, req.UTM)
+		}
+
+		labels := req.Labels
+		if labels == nil {
+			labels = m.Labels
+		}
+		if err := s.checkDestination(link, operationUpdate, labels); err != nil {
+			return nil, err
 		}
 		m.Link = link
 	}

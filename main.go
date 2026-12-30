@@ -63,6 +63,8 @@ func main() {
 	defer geoSvc.Close()
 	shortySvc.SetGeoIPService(geoSvc)
 
+	shortySvc.SetDestinationPolicy(service.NewDestinationPolicy(log, cfg.DestinationPolicy, cfg.AllowedDestinationHosts))
+
 	// Auth service
 	authSvc := service.NewAuthService(log, userRepo, sessionRepo, cfg.GetSessionDuration())
 

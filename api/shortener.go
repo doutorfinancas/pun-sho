@@ -274,12 +274,21 @@ func (h *shortenerHandler) CreateLink(c *gin.Context) {
 	if err != nil {
 		c.JSON(
 			http.StatusBadRequest,
-			response.NewFailure("kaput, no save"),
+			response.NewFailure(saveFailureMessage(err)),
 		)
 		return
 	}
 
 	c.JSON(http.StatusCreated, s)
+}
+
+func saveFailureMessage(err error) string {
+	var valErr *service.ValidationError
+	if errors.As(err, &valErr) {
+		return valErr.Error()
+	}
+
+	return "kaput, no save"
 }
 
 // EditLink godoc
@@ -317,7 +326,7 @@ func (h *shortenerHandler) EditLink(c *gin.Context) {
 	if err != nil {
 		c.JSON(
 			http.StatusBadRequest,
-			response.NewFailure("kaput, no save"),
+			response.NewFailure(saveFailureMessage(err)),
 		)
 		return
 	}
